@@ -2,6 +2,7 @@
 
 # A-Maze-ing
 
+[![CI](https://github.com/Bahadirbalci0/a-maze-ing/actions/workflows/ci.yml/badge.svg)](https://github.com/Bahadirbalci0/a-maze-ing/actions/workflows/ci.yml)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![Type checked: mypy strict](https://img.shields.io/badge/mypy-strict-2A6DB2)
 ![Style: flake8](https://img.shields.io/badge/style-flake8-4B8BBE)
@@ -146,8 +147,8 @@ SEESS...                  shortest path
 
 ## Verification
 
-The code passes `flake8` and `mypy --strict`. The generator was also checked on
-2,400 mazes: 200 seeds for each of six sizes from 2x2 to 40x30, in both modes.
+The code passes `flake8` and `mypy --strict`, and the `pytest` suite in `tests/`
+runs on every push. The generator was also checked separately on 2,400 mazes: 200 seeds for each of six sizes from 2x2 to 40x30, in both modes.
 
 | Property | Perfect | Looped |
 |---|:---:|:---:|
@@ -164,7 +165,7 @@ about 1 second in perfect mode and 2 seconds in looped mode on a desktop PC.
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
-make install      # flake8, mypy and build
+make install      # flake8, mypy, pytest and build
 ```
 
 | Command | Action |
@@ -173,6 +174,7 @@ make install      # flake8, mypy and build
 | `make debug` | Run under `pdb` |
 | `make lint` | `flake8` and `mypy` |
 | `make lint-strict` | `flake8` and `mypy --strict` |
+| `make test` | Run the unit tests |
 | `make build` | Build the `mazegen` wheel into `dist/` |
 | `make clean` | Remove caches and build files |
 

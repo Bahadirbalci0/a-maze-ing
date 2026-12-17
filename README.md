@@ -2,184 +2,208 @@
 
 # A-Maze-ing
 
-## Description
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)
+![Type checked: mypy strict](https://img.shields.io/badge/mypy-strict-2A6DB2)
+![Style: flake8](https://img.shields.io/badge/style-flake8-4B8BBE)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-A-Maze-ing is a Python 3.10+ project that reads maze parameters from a
-configuration file, generates customizable 2D mazes, exports them in a
-hexadecimal wall-bitmask format, and renders an interactive colored view in
-the terminal together with the shortest path from entry to exit.
+A maze generator, solver and interactive terminal viewer written in Python,
+with no runtime dependencies. The generation engine is a standalone,
+pip-installable package (`mazegen`), separate from the command-line application.
 
-The project is split into a reusable maze-generation library (`mazegen`) and
-an interactive command-line application (`a_maze_ing.py`). Every maze contains
-a solid "42" pattern made of fully closed cells, and the same `SEED` always
-produces the same maze.
+| Perfect maze (`PERFECT=True`) | Looped maze (`PERFECT=False`) |
+|:---:|:---:|
+| ![Perfect maze with its solution](docs/perfect.svg) | ![Looped maze with its solution](docs/looped.svg) |
+| One single path between any two cells | Several routes, dead ends removed |
 
-## Instructions
+<sub>Both mazes are 20x15 with `SEED=42`. Green: entry, red: exit, cyan: shortest path.</sub>
 
-### Prerequisites
+## Features
 
-- Python 3.10 or newer
-- `make`
+- **Two maze types**: perfect mazes (spanning trees) and looped, Pac-Man-style
+  boards.
+- **Shortest path** computed with breadth-first search.
+- **Reproducible**: the same seed and settings always give the same maze.
+- **Embedded "42"**: a pattern of fully closed cells that the maze is carved
+  around.
+- **Interactive viewer**: regenerate, toggle the solution and change colours
+  from the terminal.
+- **Strict configuration parsing**: invalid input gives a precise error message
+  and exit code 1, not a traceback.
+- **Compact export**: one hexadecimal digit per cell.
 
-### Installation & Execution
+## Quick start
+
+Requires Python 3.10 or newer.
 
 ```bash
-# Install dependencies (flake8, mypy, pytest, etc.)
-make install
-
-# Generate and display the maze using the default config.txt
-make run
-
-# Or run manually with a custom config file
+git clone https://github.com/Bahadirbalci0/a-maze-ing.git
+cd a-maze-ing
 python3 a_maze_ing.py config.txt
 ```
 
-### Other Makefile Targets
+The maze is written to `OUTPUT_FILE` and shown with this menu:
 
-- `make debug`: run the program under the Python debugger (`pdb`).
-- `make lint`: run `flake8` and `mypy` checks with project flags.
-- `make lint-strict`: run `flake8` and `mypy --strict`.
-- `make clean`: remove temporary caches and build artifacts.
+```
+=== A-Maze-ing ===
+1. Re-generate a new maze
+2. Show / Hide the shortest path
+3. Rotate the wall colours
+4. Rotate the 42 pattern colours
+5. Quit
+```
 
-### Configuration (config.txt)
+The viewer needs a terminal with 256-colour support.
 
-Configuration files use a simple `KEY=VALUE` format. Empty lines and lines
-starting with `#` are ignored.
+## Configuration
+
+One `KEY=VALUE` pair per line. Empty lines and lines starting with `#` are
+ignored.
 
 | Key | Required | Description | Example |
-|---|---|---|---|
-| `WIDTH` | Yes | Maze width in cells (2–500) | `WIDTH=20` |
-| `HEIGHT` | Yes | Maze height in cells (2–500) | `HEIGHT=15` |
-| `ENTRY` | Yes | Entry coordinates `x,y` (0-indexed) | `ENTRY=0,0` |
-| `EXIT` | Yes | Exit coordinates `x,y` (must differ from `ENTRY`) | `EXIT=19,14` |
-| `OUTPUT_FILE` | Yes | Output file path for the hex maze export | `OUTPUT_FILE=maze.txt` |
-| `PERFECT` | Yes | `True` for a single-path tree, `False` for loops (Pac-Man mode) | `PERFECT=True` |
-| `SEED` | No | Integer seed for deterministic generation | `SEED=42` |
+|---|:---:|---|---|
+| `WIDTH` | Yes | Width in cells (2–500) | `WIDTH=20` |
+| `HEIGHT` | Yes | Height in cells (2–500) | `HEIGHT=15` |
+| `ENTRY` | Yes | Entry cell `x,y`; `0,0` is the top-left corner | `ENTRY=0,0` |
+| `EXIT` | Yes | Exit cell `x,y`; must differ from `ENTRY` | `EXIT=19,14` |
+| `OUTPUT_FILE` | Yes | Path of the exported maze | `OUTPUT_FILE=maze.txt` |
+| `PERFECT` | Yes | `True` for a perfect maze, `False` for loops | `PERFECT=True` |
+| `SEED` | No | Non-negative integer for reproducible output | `SEED=42` |
 
-Coordinates start at `0,0` in the top-left corner (`x` is the column, `y` is
-the row). `ENTRY` and `EXIT` must be inside the maze. A missing mandatory key
-or an invalid value raises a `ConfigError` and the program exits with a clear
-error message instead of a traceback.
+The "42" needs at least 9x7 cells. Smaller mazes are generated without it and a
+warning is printed. `ENTRY` and `EXIT` cannot be inside the pattern.
 
-Example `config.txt`:
+## Using `mazegen` as a library
 
-```
-# Default A-Maze-ing configuration
-WIDTH=20
-HEIGHT=15
-ENTRY=0,0
-EXIT=19,14
-OUTPUT_FILE=maze.txt
-PERFECT=True
-SEED=42
+```bash
+pip install ./mazegen-1.0.0-py3-none-any.whl
 ```
 
-### Output File Format
+```python
+from mazegen import MazeGenerator
 
-The file written to `OUTPUT_FILE` contains:
+maze = MazeGenerator(width=20, height=15, perfect=True, seed=42).generate()
 
-1. One line per maze row, one hexadecimal digit per cell. Bit 0 = North,
-   bit 1 = East, bit 2 = South, bit 3 = West; a set bit means the wall is
-   closed (e.g. `D` = `1101`: only the east side is open, `F` = fully closed).
-2. An empty line.
-3. The entry coordinates `x,y`.
-4. The exit coordinates `x,y`.
-5. The shortest path from entry to exit using the letters `N`, `E`, `S`, `W`.
+print(maze.solution)       # shortest path as N/E/S/W moves
+print(maze.grid[0][0])     # walls of the top-left cell, 0-15
+print(maze.count_loops())  # 0 for a perfect maze
+```
 
-## Algorithms & Design Choices
+The full API is described in [`mazegen/README.md`](mazegen/README.md).
 
-### Maze Generation (Iterative DFS / Recursive Backtracker)
+## How it works
 
-We chose an iterative Depth-First Search (DFS) with an explicit stack rather
-than recursion:
+### Architecture
 
-1. Start with all walls closed; cells of the "42" pattern are marked as
-   visited so they are never carved.
-2. Push the entry cell on the stack.
-3. Pick a random unvisited neighbour of the top cell, remove the wall between
-   them and push the neighbour.
-4. If there is no unvisited neighbour, pop the stack (backtrack).
-5. Stop when the stack is empty.
+| Module | Responsibility |
+|---|---|
+| `mazegen/model.py` | Wall bitmasks, directions and the `Cell` type |
+| `mazegen/generator.py` | Generation, loop creation and solving |
+| `config_parser.py` | Reads and validates the configuration file |
+| `maze_writer.py` | Exports the maze in hexadecimal format |
+| `maze_display.py` | Renders the maze with ANSI colours |
+| `a_maze_ing.py` | Entry point and interactive menu |
 
-Iterative DFS avoids Python's recursion depth limit on large grids, always
-produces a fully connected spanning tree (`PERFECT=True`) with zero loops, and
-gives reproducible output when `SEED` is set. It also creates long, winding
-corridors that look like a real maze.
+`mazegen` knows nothing about configuration files, output formats or terminals,
+so it can be reused on its own.
 
-### Shortest Path Solver (BFS)
+### Data model
 
-To compute the shortest path from `ENTRY` to `EXIT`, the generator uses
-Breadth-First Search (BFS) with `collections.deque`. Because all maze steps
-have equal weight, BFS guarantees the shortest path, returned as a sequence of
-`N`, `E`, `S`, `W` moves.
+Each cell is a 4-bit integer in which a set bit is a closed wall:
 
-### Non-Perfect Mode & "42" Pattern
+| Wall | North | East | South | West |
+|---|:---:|:---:|:---:|:---:|
+| Value | 1 | 2 | 4 | 8 |
 
-- **"42" pattern**: when the maze is at least 9x7, a centered 7x5 solid "42"
-  pattern (`15` = all walls closed) is reserved before carving. Placing
-  `ENTRY` or `EXIT` inside this pattern raises a `ValueError`. Smaller mazes
-  omit the pattern (`pattern_drawn=False`) and print a warning to `stderr`.
-- **`PERFECT=False`**: additional walls are opened to create loops (at least
-  two independent paths) and to reduce dead ends, while strictly forbidding
-  3x3 completely open areas. Any wall opening that would break these rules is
-  rolled back.
+For example, `D` (`1101`) is open only to the east and `F` is fully closed.
+Opening or closing a wall always updates both neighbouring cells.
 
-### Reusable Package (mazegen)
+### Algorithms
 
-The core generation logic is decoupled into the standalone `mazegen` package,
-distributed as a Python wheel (`mazegen-*.whl`) at the repository root. It
-knows nothing about the config file, the terminal display or the output file.
+1. **Carving: randomized depth-first search.** Starting from the entry, the
+   generator repeatedly moves to a random unvisited neighbour and backtracks when
+   it is stuck. An explicit stack is used instead of recursion, so large mazes do
+   not hit Python's recursion limit. The result is a spanning tree.
+2. **Braiding (`PERFECT=False`).** Walls are opened at dead ends, preferably
+   towards another dead end, so that one opening removes two. A wall is never
+   removed if that would create a fully open 3x3 area.
+3. **Solving: breadth-first search.** Every step has the same cost, so the first
+   time BFS reaches the exit it has found a shortest path.
 
-- Build: `python3 -m build`, then copy the wheel from `dist/` to the repository
-  root.
-- Install: `pip install mazegen-*.whl`
-- Main class: `MazeGenerator`
-- Key attributes: `grid`, `entry`, `exit`, `solution`, `solution_cells`,
-  `pattern_cells`, `pattern_drawn`, `seed`.
+Carving and solving both run in time proportional to the number of cells.
 
-Detailed API examples and build instructions can be found in
-`mazegen/README.md`.
+### Output format
 
-## Team & Project Management
+```
+BD513D155515553D5553      one line per row, one hex digit per cell
+...
+C56D55456D555456C6C7
+                          empty line
+0,0                       entry
+19,14                     exit
+SEESS...                  shortest path
+```
 
-The project was developed collaboratively by two team members using feature
-branches and Pull Request code reviews:
+## Verification
 
-- **alterzi (Person A)**: core maze model (`mazegen/model.py`), generation and
-  solving algorithms (`mazegen/generator.py`), packaging (`pyproject.toml`,
-  `LICENSE.md`, `mazegen/README.md`, `.whl`).
-- **bbalci (Person B)**: repository setup (`.gitignore`, `.flake8`,
-  `Makefile`, `config.txt`), configuration validation (`config_parser.py`),
-  hex file writer (`maze_writer.py`), terminal display and menu
-  (`maze_display.py`), main CLI (`a_maze_ing.py`) and the main `README.md`.
+The code passes `flake8` and `mypy --strict`. The generator was also checked on
+2,400 mazes: 200 seeds for each of six sizes from 2x2 to 40x30, in both modes.
 
-The work was split along the package boundary, so each member could develop
-and test their part independently. What worked well: the clear separation
-between library and application, and cross-reviewing each other's Pull
-Requests. What could be improved: setting up the Makefile, linting and
-packaging earlier in the project.
+| Property | Perfect | Looped |
+|---|:---:|:---:|
+| Walls agree between neighbouring cells | all | all |
+| Every cell outside the "42" is reachable | all | all |
+| Independent loops | 0 | at least 2 (1 at 2x2) |
+| Fully open 3x3 areas | 0 | 0 |
+| Dead ends | expected | none, except the 2 pockets formed by the "42" |
 
-Tools: Git/GitHub, `flake8`, `mypy`, `pytest`, `pdb`, `build`.
+Generating and solving the largest supported maze (500x500, 250,000 cells) took
+about 1 second in perfect mode and 2 seconds in looped mode on a desktop PC.
+
+## Development
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+make install      # flake8, mypy and build
+```
+
+| Command | Action |
+|---|---|
+| `make run` | Run with `config.txt` |
+| `make debug` | Run under `pdb` |
+| `make lint` | `flake8` and `mypy` |
+| `make lint-strict` | `flake8` and `mypy --strict` |
+| `make build` | Build the `mazegen` wheel into `dist/` |
+| `make clean` | Remove caches and build files |
+
+## Team
+
+Built by two students, using feature branches and pull requests. The work was
+split along the package boundary so that both parts could progress independently.
+
+| | Contribution |
+|---|---|
+| **Bahadır Balcı** ([@Bahadirbalci0](https://github.com/Bahadirbalci0), `bbalci`) | Command-line application and menu, configuration parser, hexadecimal export, terminal rendering, project tooling |
+| **Alpaslan Terzi** ([@alpaslan-53](https://github.com/alpaslan-53), `alterzi`) | `mazegen` package: data model, generation and solving algorithms, packaging |
+
+**What worked well:** the clear boundary between library and application, and
+reviewing each other's pull requests. **What we would improve:** setting up
+linting and packaging earlier.
 
 ## Resources
 
-- [Jamis Buck — Maze Generation Algorithms](https://weblog.jamisbuck.org/2011/2/7/maze-generation-algorithm-recap)
+- [Jamis Buck: Maze Generation Algorithms](https://weblog.jamisbuck.org/2011/2/7/maze-generation-algorithm-recap)
 - [Maze generation algorithm (Wikipedia)](https://en.wikipedia.org/wiki/Maze_generation_algorithm)
 - [Breadth-first search (Wikipedia)](https://en.wikipedia.org/wiki/Breadth-first_search)
-- Python 3 Official Documentation (`dataclasses`, `collections.deque`,
-  `typing.Protocol`)
-- [PEP 8](https://peps.python.org/pep-0008/) and
-  [PEP 257](https://peps.python.org/pep-0257/)
-- 42 School — A-Maze-ing Project Subject PDF
+- [PEP 8](https://peps.python.org/pep-0008/) and [PEP 257](https://peps.python.org/pep-0257/)
 
-## AI Usage Disclosure
+### AI usage
 
-AI coding assistants were used during development as a learning and
-productivity aid, specifically for:
+AI coding assistants were used as a learning and productivity aid: for code
+walkthroughs and concept explanations, for structuring error handling, and for
+editing this documentation. All code and design decisions were reviewed, tested
+and understood by the team before being committed.
 
-- Step-by-step code walkthroughs and beginner-level concept explanations.
-- Structuring error-handling patterns (`ConfigError`, `ValueError`,
-  `OSError`).
+## License
 
-All generated code and architectural decisions were reviewed, tested, and
-understood by the team members before committing.
+Released under the [MIT License](LICENSE.md).
